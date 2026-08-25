@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:olsson_app/core/utils/app_logger.dart';
 import '../../../domain/entities/chat_entities.dart';
 import '../../../domain/usecases/chat_usecases.dart';
 
@@ -105,6 +106,7 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
   }
 
   void _onStartNewChat(StartNewChatEvent event, Emitter<ChatState> emit) {
+    AppLogger.log.i('💬 [ChatBloc] Starting new chat session');
     emit(const ChatState(
       sessionId: null,
       messages: [],
@@ -116,6 +118,7 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
   }
 
   void _onSelectModel(SelectModelEvent event, Emitter<ChatState> emit) {
+    AppLogger.log.i('🤖 [ChatBloc] Model selected: ${event.model.title} (${event.model.key})');
     emit(state.copyWith(selectedModel: event.model));
   }
 
@@ -123,25 +126,35 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     if (event.message == null) {
       emit(state.copyWith(clearReplyingTo: true));
     } else {
+      AppLogger.log.d('↩️ [ChatBloc] Replying to message: ${event.message!.id}');
       emit(state.copyWith(replyingToMessage: event.message));
     }
   }
 
   Future<void> _onLoadChatHistory(LoadChatHistoryEvent event, Emitter<ChatState> emit) async {
+    AppLogger.log.i('📜 [ChatBloc] Loading chat history for session: ${event.sessionId}');
     emit(state.copyWith(sessionId: event.sessionId, isLoading: true));
     final result = await getSessionHistoryUseCase(event.sessionId);
     result.fold(
-      (failure) => emit(state.copyWith(isLoading: false, errorMessage: failure.message)),
-      (messages) => emit(state.copyWith(
-        sessionId: event.sessionId,
-        messages: messages,
-        isLoading: false,
-        isVerified: true,
-      )),
+      (failure) {
+        AppLogger.log.e('❌ [ChatBloc LoadHistory Failure]: ${failure.message}');
+        emit(state.copyWith(isLoading: false, errorMessage: failure.message));
+      },
+      (messages) {
+        AppLogger.log.d('✅ [ChatBloc LoadHistory Success]: ${messages.length} messages loaded');
+        emit(state.copyWith(
+          sessionId: event.sessionId,
+          messages: messages,
+          isLoading: false,
+          isVerified: true,
+        ));
+      },
     );
   }
 
   Future<void> _onSendUserMessage(SendUserMessageEvent event, Emitter<ChatState> emit) async {
+    AppLogger.log.i('📤 [ChatBloc] Sending user message: "${event.message}" | Model: ${state.selectedModel.key}');
+    
     // Add user message optimistically
     final tempUserMsg = ChatMessage(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
@@ -170,18 +183,20 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
 
     result.fold(
       (failure) {
+        AppLogger.log.e('🚨 [ChatBloc SendMessage Failure]: ${failure.message}');
         emit(state.copyWith(
           isLoading: false,
           errorMessage: failure.message,
         ));
       },
       (assistantMsg) {
+        AppLogger.log.d('🤖 [ChatBloc SendMessage Success] Responded by: ${assistantMsg.respondedBy}');
         final withBotMsg = List<ChatMessage>.from(state.messages)..add(assistantMsg);
         final verified = assistantMsg.respondedBy != 'Olsson Security Gatekeeper' ||
             !assistantMsg.content.contains('Identity Verification Required');
 
         emit(state.copyWith(
-          sessionId: state.sessionId,
+          sessionId: assistantMsg.sessionId ?? state.sessionId,
           messages: withBotMsg,
           isLoading: false,
           isVerified: verified,
@@ -192,23 +207,64 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
 
   Future<void> _onVerifyIdentity(VerifyIdentityEvent event, Emitter<ChatState> emit) async {
     if (state.sessionId == null) return;
+    AppLogger.log.i('🔐 [ChatBloc] Submitting identity verification for session: ${state.sessionId}');
     emit(state.copyWith(isLoading: true));
 
     final result = await verifySessionUseCase(sessionId: state.sessionId!, answer: event.answer);
-    result.fold(
-      (failure) => emit(state.copyWith(isLoading: false, errorMessage: failure.message)),
-      (isVerified) {
-        emit(state.copyWith(
-          isLoading: false,
-          isVerified: isVerified,
-          errorMessage: isVerified ? null : 'Verification failed. Try again.',
-        ));
+    await result.fold(
+      (failure) async {
+        AppLogger.log.e('❌ [ChatBloc Verify Failure]: ${failure.message}');
+        emit(state.copyWith(isLoading: false, errorMessage: failure.message));
+      },
+      (isVerified) async {
+        AppLogger.log.d('✅ [ChatBloc Verify Result]: isVerified = $isVerified');
+        if (isVerified) {
+          emit(state.copyWith(
+            isLoading: true,
+            isVerified: true,
+            errorMessage: null,
+          ));
+
+          // Automatically retry/unlock the first response turn from Olsson AI
+          final retryResult = await retryTurnUseCase(
+            sessionId: state.sessionId!,
+            model: state.selectedModel,
+          );
+
+          retryResult.fold(
+            (fail) {
+              AppLogger.log.e('❌ [ChatBloc Post-Verify Retry Failure]: ${fail.message}');
+              emit(state.copyWith(isLoading: false, errorMessage: fail.message));
+            },
+            (aiMsg) {
+              AppLogger.log.d('🤖 [ChatBloc Post-Verify Success]: ${aiMsg.respondedBy}');
+              // Replace the security gatekeeper challenge bubble with the real AI answer
+              final updatedMsgs = state.messages
+                  .where((m) => m.respondedBy != 'Olsson Security Gatekeeper' && !m.content.contains('Identity Verification Required'))
+                  .toList()
+                ..add(aiMsg);
+
+              emit(state.copyWith(
+                messages: updatedMsgs,
+                isLoading: false,
+                isVerified: true,
+              ));
+            },
+          );
+        } else {
+          emit(state.copyWith(
+            isLoading: false,
+            isVerified: false,
+            errorMessage: 'Verification failed. Incorrect answer.',
+          ));
+        }
       },
     );
   }
 
   Future<void> _onRetryLastTurn(RetryLastTurnEvent event, Emitter<ChatState> emit) async {
     if (state.sessionId == null) return;
+    AppLogger.log.i('🔄 [ChatBloc] Retrying last turn with model: ${state.selectedModel.key}');
     emit(state.copyWith(isLoading: true));
 
     final result = await retryTurnUseCase(
@@ -217,8 +273,12 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     );
 
     result.fold(
-      (failure) => emit(state.copyWith(isLoading: false, errorMessage: failure.message)),
+      (failure) {
+        AppLogger.log.e('❌ [ChatBloc Retry Failure]: ${failure.message}');
+        emit(state.copyWith(isLoading: false, errorMessage: failure.message));
+      },
       (assistantMsg) {
+        AppLogger.log.d('✅ [ChatBloc Retry Success] Regenerated by: ${assistantMsg.respondedBy}');
         final withBotMsg = List<ChatMessage>.from(state.messages)..add(assistantMsg);
         emit(state.copyWith(
           messages: withBotMsg,

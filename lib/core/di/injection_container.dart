@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:get_it/get_it.dart';
 import 'package:olsson_app/core/constants/api_constants.dart';
+import 'package:olsson_app/core/utils/app_logger.dart';
 import 'package:olsson_app/data/datasources/chat_remote_data_source.dart';
 import 'package:olsson_app/data/repositories/chat_repository_impl.dart';
 import 'package:olsson_app/domain/repositories/chat_repository.dart';
@@ -25,6 +26,32 @@ Future<void> initDependencies() async {
       },
     ),
   );
+
+  // ── Logger Package HTTP Interceptor ───────────────────────────────────────
+  dio.interceptors.add(
+    InterceptorsWrapper(
+      onRequest: (options, handler) {
+        AppLogger.log.i('🌐 [HTTP REQUEST] ${options.method} ➔ ${options.baseUrl}${options.path}\nPayload: ${options.data}');
+        return handler.next(options);
+      },
+      onResponse: (response, handler) {
+        AppLogger.log.d('✅ [HTTP RESPONSE ${response.statusCode}] ➔ ${response.requestOptions.path}\nData: ${response.data}');
+        return handler.next(response);
+      },
+      onError: (DioException error, handler) {
+        AppLogger.log.e(
+          '❌ [HTTP ERROR ${error.response?.statusCode}] ➔ ${error.requestOptions.baseUrl}${error.requestOptions.path}\n'
+          'Response Body: ${error.response?.data}\n'
+          'Error Message: ${error.message}\n'
+          'Error Type: ${error.type}',
+          error: error,
+          stackTrace: error.stackTrace,
+        );
+        return handler.next(error);
+      },
+    ),
+  );
+
   sl.registerLazySingleton<Dio>(() => dio);
 
   // Data Sources

@@ -76,40 +76,58 @@ class SettingsScreen extends StatelessWidget {
                 final isSelected = opt.mode == state.themeMode;
                 return Container(
                   margin: const EdgeInsets.only(bottom: 12),
-                  decoration: BoxDecoration(
+                  child: Material(
                     color: isSelected ? primary.withAlpha(20) : theme.cardColor,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: isSelected ? primary : primary.withAlpha(25),
-                      width: isSelected ? 1.8 : 1,
-                    ),
-                  ),
-                  child: ListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                    leading: CircleAvatar(
-                      radius: 16,
-                      backgroundColor: opt.color,
-                    ),
-                    title: Text(
-                      opt.name,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        color: isSelected ? primary : theme.colorScheme.onSurface,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      side: BorderSide(
+                        color: isSelected ? primary : primary.withAlpha(25),
+                        width: isSelected ? 1.8 : 1,
                       ),
                     ),
-                    subtitle: Text(
-                      opt.desc,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: theme.colorScheme.onSurface.withAlpha(140),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: () {
+                        context.read<ThemeBloc>().add(ChangeThemeEvent(opt.mode));
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        child: Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 16,
+                              backgroundColor: opt.color,
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    opt.name,
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 15,
+                                      color: isSelected ? primary : theme.colorScheme.onSurface,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    opt.desc,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: theme.colorScheme.onSurface.withAlpha(140),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (isSelected)
+                              Icon(LucideIcons.checkCircle2, color: primary, size: 22),
+                          ],
+                        ),
                       ),
                     ),
-                    trailing: isSelected
-                        ? Icon(LucideIcons.checkCircle2, color: primary, size: 22)
-                        : null,
-                    onTap: () {
-                      context.read<ThemeBloc>().add(ChangeThemeEvent(opt.mode));
-                    },
                   ),
                 );
               }),

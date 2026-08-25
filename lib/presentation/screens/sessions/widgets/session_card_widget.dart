@@ -37,9 +37,6 @@ class SessionCardWidget extends StatelessWidget {
       child: Container(
         margin: const EdgeInsets.only(bottom: 12),
         decoration: BoxDecoration(
-          color: theme.cardColor,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: primary.withAlpha(25)),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withAlpha(20),
@@ -48,52 +45,72 @@ class SessionCardWidget extends StatelessWidget {
             ),
           ],
         ),
-        child: ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          leading: CircleAvatar(
-            radius: 22,
-            backgroundColor: primary.withAlpha(30),
-            child: Icon(LucideIcons.messageSquare, color: primary, size: 20),
+        child: Material(
+          color: theme.cardColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: primary.withAlpha(25)),
           ),
-          title: Text(
-            session.title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
-          ),
-          subtitle: Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Row(
-              children: [
-                Icon(LucideIcons.clock, size: 12, color: theme.colorScheme.onSurface.withAlpha(120)),
-                const SizedBox(width: 4),
-                Text(
-                  DateFormat('MMM dd, HH:mm').format(session.updatedAt),
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: theme.colorScheme.onSurface.withAlpha(120),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 22,
+                    backgroundColor: primary.withAlpha(30),
+                    child: Icon(LucideIcons.messageSquare, color: primary, size: 20),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: primary.withAlpha(20),
-                    borderRadius: BorderRadius.circular(8),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          session.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            Icon(LucideIcons.clock, size: 12, color: theme.colorScheme.onSurface.withAlpha(120)),
+                            const SizedBox(width: 4),
+                            Text(
+                              DateFormat('MMM dd, HH:mm').format(session.updatedAt),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: theme.colorScheme.onSurface.withAlpha(120),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: primary.withAlpha(20),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                '${session.messageCount} msgs',
+                                style: TextStyle(fontSize: 10, color: primary, fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                  child: Text(
-                    '${session.messageCount} msgs',
-                    style: TextStyle(fontSize: 10, color: primary, fontWeight: FontWeight.w600),
+                  IconButton(
+                    icon: Icon(LucideIcons.trash2, size: 18, color: Colors.redAccent.withAlpha(160)),
+                    onPressed: onDelete,
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-          trailing: IconButton(
-            icon: Icon(LucideIcons.trash2, size: 18, color: Colors.redAccent.withAlpha(160)),
-            onPressed: onDelete,
-          ),
-          onTap: onTap,
         ),
       ),
     ).animate().fadeIn(duration: 250.ms).slideY(begin: 0.05, end: 0);

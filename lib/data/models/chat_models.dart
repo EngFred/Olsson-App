@@ -3,6 +3,7 @@ import '../../domain/entities/chat_entities.dart';
 class ChatMessageModel extends ChatMessage {
   const ChatMessageModel({
     required super.id,
+    super.sessionId,
     required super.role,
     required super.content,
     super.imageUrl,
@@ -16,6 +17,7 @@ class ChatMessageModel extends ChatMessage {
   factory ChatMessageModel.fromJson(Map<String, dynamic> json) {
     return ChatMessageModel(
       id: json['id'] as String? ?? json['message_id'] as String? ?? '',
+      sessionId: json['session_id'] as String?,
       role: json['role'] as String? ?? 'assistant',
       content: json['content'] as String? ?? '',
       imageUrl: json['image_url'] as String?,

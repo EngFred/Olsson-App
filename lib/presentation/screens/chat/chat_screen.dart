@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:go_router/go_router.dart';
@@ -22,6 +23,7 @@ class ChatScreen extends StatefulWidget {
 
 class _ChatScreenState extends State<ChatScreen> {
   final ScrollController _scrollController = ScrollController();
+  bool _isDialogShowing = false;
 
   @override
   void initState() {
@@ -33,16 +35,48 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
-  void _scrollToBottom() {
+  void _scrollToNewMessage() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scrollController.hasClients) {
-        _scrollController.animateTo(
+        // Smoothly scroll down by a reasonable offset (180px) instead of jumping all the way to bottom
+        // This ensures the top/start of long generated messages remains visible to read naturally!
+        final targetOffset = (_scrollController.offset + 220).clamp(
+          0.0,
           _scrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOut,
+        );
+        _scrollController.animateTo(
+          targetOffset,
+          duration: const Duration(milliseconds: 350),
+          curve: Curves.easeOutCubic,
         );
       }
     });
+  }
+
+  void _showVerificationDialog() {
+    if (_isDialogShowing) return;
+    _isDialogShowing = true;
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => BlocBuilder<ChatBloc, ChatState>(
+        builder: (context, state) {
+          return IdentityVerificationDialog(
+            isLoading: state.isLoading,
+            onVerify: (answer) {
+              context.read<ChatBloc>().add(VerifyIdentityEvent(answer));
+            },
+            onCancel: () {
+              _isDialogShowing = false;
+              Navigator.of(dialogContext).pop();
+              if (Navigator.of(context).canPop()) {
+                Navigator.of(context).pop();
+              }
+            },
+          );
+        },
+      ),
+    ).then((_) => _isDialogShowing = false);
   }
 
   @override
@@ -56,20 +90,17 @@ class _ChatScreenState extends State<ChatScreen> {
           AppToast.showError(state.errorMessage!);
         }
         if (state.messages.isNotEmpty) {
-          _scrollToBottom();
+          _scrollToNewMessage();
         }
-        // If security challenge detected, open verification dialog
-        if (!state.isVerified && state.messages.isNotEmpty &&
+        // If security challenge detected and not yet verified, open verification dialog
+        if (!state.isVerified &&
+            state.messages.isNotEmpty &&
             state.messages.last.content.contains('Identity Verification Required')) {
-          showDialog(
-            context: context,
-            barrierDismissible: false,
-            builder: (_) => IdentityVerificationDialog(
-              onVerify: (answer) {
-                context.read<ChatBloc>().add(VerifyIdentityEvent(answer));
-              },
-            ),
-          );
+          _showVerificationDialog();
+        } else if (state.isVerified && _isDialogShowing) {
+          _isDialogShowing = false;
+          Navigator.of(context, rootNavigator: true).pop();
+          AppToast.showSuccess('Identity verified! Welcome Fred.');
         }
       },
       builder: (context, state) {
@@ -146,84 +177,114 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
             ],
           ),
-          body: Column(
-            children: [
-              // ── Messages List ─────────────────────────────────────────────
-              Expanded(
-                child: state.messages.isEmpty && !state.isLoading
-                    ? Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            CircleAvatar(
-                              radius: 36,
-                              backgroundColor: primary.withAlpha(25),
-                              child: Icon(LucideIcons.bot, size: 36, color: primary),
-                            ),
-                            const SizedBox(height: 16),
-                            Text(
-                              'How can I help you today, Fred?',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                                color: theme.colorScheme.onSurface.withAlpha(180),
+          body: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTap: () => FocusScope.of(context).unfocus(),
+            child: Column(
+              children: [
+                // ── Messages List ─────────────────────────────────────────────
+                Expanded(
+                  child: state.messages.isEmpty && !state.isLoading
+                      ? Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              CircleAvatar(
+                                radius: 36,
+                                backgroundColor: primary.withAlpha(25),
+                                child: Icon(LucideIcons.bot, size: 36, color: primary),
                               ),
-                            ),
-                          ],
-                        ),
-                      )
-                    : ListView.builder(
-                        controller: _scrollController,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        itemCount: state.messages.length,
-                        itemBuilder: (context, index) {
-                          final msg = state.messages[index];
-                          return MessageBubbleWidget(
-                            message: msg,
-                            onReply: () {
-                              context.read<ChatBloc>().add(SetReplyingToEvent(msg));
-                            },
-                          );
-                        },
-                      ),
-              ),
+                              const SizedBox(height: 16),
+                              Text(
+                                'How can I help you today, Fred?',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                  color: theme.colorScheme.onSurface.withAlpha(180),
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      : ListView.builder(
+                          controller: _scrollController,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          itemCount: state.messages.length + (state.isLoading ? 1 : 0),
+                          itemBuilder: (context, index) {
+                            // In-place Thinking Bubble at the exact spot where the response appears!
+                            if (index == state.messages.length && state.isLoading) {
+                              return Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    CircleAvatar(
+                                      radius: 14,
+                                      backgroundColor: primary.withAlpha(40),
+                                      child: Icon(LucideIcons.bot, size: 16, color: primary),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                      decoration: BoxDecoration(
+                                        color: theme.cardColor,
+                                        borderRadius: const BorderRadius.only(
+                                          topLeft: Radius.circular(20),
+                                          topRight: Radius.circular(20),
+                                          bottomLeft: Radius.circular(4),
+                                          bottomRight: Radius.circular(20),
+                                        ),
+                                        border: Border.all(color: primary.withAlpha(30)),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          SpinKitThreeBounce(color: primary, size: 16),
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            'Olsson is thinking...',
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              color: theme.colorScheme.onSurface.withAlpha(160),
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ).animate().fadeIn(duration: 200.ms);
+                            }
 
-              // ── Loading Indicator ─────────────────────────────────────────
-              if (state.isLoading)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      SpinKitThreeBounce(color: primary, size: 18),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Olsson is thinking...',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: theme.colorScheme.onSurface.withAlpha(120),
+                            final msg = state.messages[index];
+                            return MessageBubbleWidget(
+                              message: msg,
+                              onReply: () {
+                                context.read<ChatBloc>().add(SetReplyingToEvent(msg));
+                              },
+                            );
+                          },
                         ),
-                      ),
-                    ],
-                  ),
                 ),
 
-              // ── Chat Input ────────────────────────────────────────────────
-              ChatInputFieldWidget(
-                isLoading: state.isLoading,
-                replyingTo: state.replyingToMessage,
-                onCancelReply: () {
-                  context.read<ChatBloc>().add(SetReplyingToEvent(null));
-                },
-                onSend: (message, imageData) {
-                  context.read<ChatBloc>().add(SendUserMessageEvent(
-                    message: message,
-                    imageData: imageData,
-                    replyToId: state.replyingToMessage?.id,
-                  ));
-                },
-              ),
-            ],
+                // ── Chat Input ────────────────────────────────────────────────
+                ChatInputFieldWidget(
+                  isLoading: state.isLoading,
+                  replyingTo: state.replyingToMessage,
+                  onCancelReply: () {
+                    context.read<ChatBloc>().add(SetReplyingToEvent(null));
+                  },
+                  onSend: (message, imageData) {
+                    context.read<ChatBloc>().add(SendUserMessageEvent(
+                      message: message,
+                      imageData: imageData,
+                      replyToId: state.replyingToMessage?.id,
+                    ));
+                  },
+                ),
+              ],
+            ),
           ),
         );
       },

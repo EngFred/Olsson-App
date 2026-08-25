@@ -1,13 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class IdentityVerificationDialog extends StatefulWidget {
   final Function(String answer) onVerify;
+  final VoidCallback onCancel;
+  final bool isLoading;
 
   const IdentityVerificationDialog({
     super.key,
     required this.onVerify,
+    required this.onCancel,
+    required this.isLoading,
   });
 
   @override
@@ -39,23 +44,36 @@ class _IdentityVerificationDialogState extends State<IdentityVerificationDialog>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            CircleAvatar(
-              radius: 32,
-              backgroundColor: primary.withAlpha(30),
-              child: Icon(LucideIcons.shieldCheck, color: primary, size: 32),
-            ).animate().scale(duration: 300.ms),
-            const SizedBox(height: 16),
+            // Top Bar with Close Button
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const SizedBox(width: 24),
+                CircleAvatar(
+                  radius: 28,
+                  backgroundColor: primary.withAlpha(30),
+                  child: Icon(LucideIcons.shieldCheck, color: primary, size: 28),
+                ).animate().scale(duration: 300.ms),
+                IconButton(
+                  icon: const Icon(LucideIcons.x, size: 20),
+                  onPressed: widget.isLoading ? null : widget.onCancel,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
             Text(
-              'Confirm Identity',
+              'Identity Verification',
               style: TextStyle(
-                fontSize: 20,
+                fontSize: 19,
                 fontWeight: FontWeight.w700,
                 color: theme.colorScheme.onSurface,
               ),
             ),
             const SizedBox(height: 8),
             Text(
-              'Enter your Date of Birth (e.g. 16/08/2000) or your girlfriend\'s name to verify it\'s you, Fred.',
+              'Enter your Date of Birth in the format (DD/MM/YYYY) or your girlfriend\'s name to verify it\'s you.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 13,
@@ -67,15 +85,16 @@ class _IdentityVerificationDialogState extends State<IdentityVerificationDialog>
             TextField(
               controller: _controller,
               autofocus: true,
+              obscureText: true,
+              enabled: !widget.isLoading,
               style: TextStyle(color: theme.colorScheme.onSurface),
               decoration: InputDecoration(
-                hintText: 'e.g. Jamirah Najjemba',
+                hintText: 'Enter secret answer...',
                 prefixIcon: Icon(LucideIcons.key, color: primary, size: 18),
               ),
               onSubmitted: (val) {
-                if (val.trim().isNotEmpty) {
+                if (val.trim().isNotEmpty && !widget.isLoading) {
                   widget.onVerify(val.trim());
-                  Navigator.pop(context);
                 }
               },
             ),
@@ -89,17 +108,20 @@ class _IdentityVerificationDialogState extends State<IdentityVerificationDialog>
                   foregroundColor: theme.colorScheme.onPrimary,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
                 ),
-                onPressed: () {
-                  final text = _controller.text.trim();
-                  if (text.isNotEmpty) {
-                    widget.onVerify(text);
-                    Navigator.pop(context);
-                  }
-                },
-                child: const Text(
-                  'Unlock Olsson AI',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
-                ),
+                onPressed: widget.isLoading
+                    ? null
+                    : () {
+                        final text = _controller.text.trim();
+                        if (text.isNotEmpty) {
+                          widget.onVerify(text);
+                        }
+                      },
+                child: widget.isLoading
+                    ? SpinKitThreeBounce(color: theme.colorScheme.onPrimary, size: 20)
+                    : const Text(
+                        'Unlock Olsson AI',
+                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                      ),
               ),
             ),
           ],

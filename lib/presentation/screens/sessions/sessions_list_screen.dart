@@ -21,6 +21,71 @@ class _SessionsListScreenState extends State<SessionsListScreen> {
     context.read<SessionsBloc>().add(LoadSessionsEvent());
   }
 
+  void _confirmDeleteSession(BuildContext context, String sessionId, String title) {
+    final theme = Theme.of(context);
+    final primary = theme.primaryColor;
+
+    showDialog(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: theme.scaffoldBackgroundColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: BorderSide(color: primary.withAlpha(50)),
+        ),
+        title: Row(
+          children: [
+            CircleAvatar(
+              radius: 18,
+              backgroundColor: Colors.redAccent.withAlpha(30),
+              child: const Icon(LucideIcons.trash2, color: Colors.redAccent, size: 18),
+            ),
+            const SizedBox(width: 12),
+            Text(
+              'Delete Chat?',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: theme.colorScheme.onSurface,
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          'Are you sure you want to permanently delete "$title"? This action cannot be undone.',
+          style: TextStyle(
+            fontSize: 14,
+            color: theme.colorScheme.onSurface.withAlpha(160),
+            height: 1.4,
+          ),
+        ),
+        actionsPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: Text(
+              'Cancel',
+              style: TextStyle(color: theme.colorScheme.onSurface.withAlpha(180), fontWeight: FontWeight.w600),
+            ),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.redAccent,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            ),
+            onPressed: () {
+              Navigator.pop(dialogCtx);
+              context.read<SessionsBloc>().add(DeleteSessionEvent(sessionId));
+              AppToast.showInfo('Chat deleted');
+            },
+            child: const Text('Delete', style: TextStyle(fontWeight: FontWeight.w700)),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -111,9 +176,7 @@ class _SessionsListScreenState extends State<SessionsListScreen> {
                       context.read<SessionsBloc>().add(LoadSessionsEvent());
                     }
                   },
-                  onDelete: () {
-                    context.read<SessionsBloc>().add(DeleteSessionEvent(session.id));
-                  },
+                  onDelete: () => _confirmDeleteSession(context, session.id, session.title),
                 );
               },
             ),
