@@ -35,18 +35,12 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
-  void _scrollToNewMessage() {
+  void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scrollController.hasClients) {
-        // Smoothly scroll down by a reasonable offset (180px) instead of jumping all the way to bottom
-        // This ensures the top/start of long generated messages remains visible to read naturally!
-        final targetOffset = (_scrollController.offset + 220).clamp(
-          0.0,
-          _scrollController.position.maxScrollExtent,
-        );
         _scrollController.animateTo(
-          targetOffset,
-          duration: const Duration(milliseconds: 350),
+          0.0,
+          duration: const Duration(milliseconds: 250),
           curve: Curves.easeOutCubic,
         );
       }
@@ -81,16 +75,13 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final primary = theme.primaryColor;
-
     return BlocConsumer<ChatBloc, ChatState>(
       listener: (context, state) {
         if (state.errorMessage != null) {
           AppToast.showError(state.errorMessage!);
         }
         if (state.messages.isNotEmpty) {
-          _scrollToNewMessage();
+          _scrollToBottom();
         }
         // If security challenge detected and not yet verified, open verification dialog
         if (!state.isVerified &&
@@ -104,17 +95,28 @@ class _ChatScreenState extends State<ChatScreen> {
         }
       },
       builder: (context, state) {
+        final reversedMessages = state.messages.reversed.toList();
+        final hasThinkingBubble = state.isSendingMessage;
+        final totalItemCount = reversedMessages.length + (hasThinkingBubble ? 1 : 0);
+
         return Scaffold(
+          backgroundColor: const Color(0xFF0E1621), // Telegram Dark Chat Wallpaper Background
+
+          // ── Telegram Chat Header App Bar ─────────────────────────────────
           appBar: AppBar(
+            backgroundColor: const Color(0xFF17212B),
+            elevation: 0.5,
+            leadingWidth: 40,
             leading: IconButton(
-              icon: const Icon(LucideIcons.arrowLeft),
+              icon: const Icon(LucideIcons.arrowLeft, color: Colors.white),
               onPressed: () => context.pop(),
             ),
+            titleSpacing: 0,
             title: GestureDetector(
               onTap: () {
                 showModalBottomSheet(
                   context: context,
-                  backgroundColor: Colors.transparent,
+                  backgroundColor: const Color(0xFF17212B),
                   builder: (_) => ModelSelectorBottomSheet(
                     currentSelection: state.selectedModel,
                     onSelect: (ModelChoice model) {
@@ -124,35 +126,33 @@ class _ChatScreenState extends State<ChatScreen> {
                 );
               },
               child: Row(
-                mainAxisSize: MainAxisSize.min,
                 children: [
+                  // Telegram Bot/Chat Avatar
+                  CircleAvatar(
+                    radius: 20,
+                    backgroundColor: const Color(0xFF3390EC),
+                    child: const Icon(LucideIcons.bot, color: Colors.white, size: 20),
+                  ),
+                  const SizedBox(width: 10),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
                         'Olsson AI',
-                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white),
                       ),
                       Row(
                         children: [
-                          Container(
-                            width: 6,
-                            height: 6,
-                            decoration: const BoxDecoration(
-                              color: Color(0xFF10B981),
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
                           Text(
-                            state.selectedModel.title,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: primary,
-                              fontWeight: FontWeight.w600,
+                            'bot • ${state.selectedModel.title}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF767D85),
+                              fontWeight: FontWeight.w400,
                             ),
                           ),
-                          Icon(LucideIcons.chevronDown, size: 12, color: primary),
+                          const SizedBox(width: 2),
+                          const Icon(LucideIcons.chevronDown, size: 12, color: Color(0xFF767D85)),
                         ],
                       ),
                     ],
@@ -162,21 +162,22 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
             actions: [
               IconButton(
-                icon: const Icon(LucideIcons.rotateCcw, size: 20),
+                icon: const Icon(LucideIcons.rotateCcw, size: 20, color: Colors.white70),
                 tooltip: 'Retry last response',
-                onPressed: state.isLoading
+                onPressed: state.isLoading || state.isSendingMessage
                     ? null
                     : () {
                         context.read<ChatBloc>().add(RetryLastTurnEvent());
                       },
               ),
               IconButton(
-                icon: const Icon(LucideIcons.palette, size: 20),
+                icon: const Icon(LucideIcons.palette, size: 20, color: Colors.white70),
                 tooltip: 'Theme settings',
                 onPressed: () => context.push('/settings'),
               ),
             ],
           ),
+
           body: GestureDetector(
             behavior: HitTestBehavior.translucent,
             onTap: () => FocusScope.of(context).unfocus(),
@@ -184,93 +185,98 @@ class _ChatScreenState extends State<ChatScreen> {
               children: [
                 // ── Messages List ─────────────────────────────────────────────
                 Expanded(
-                  child: state.messages.isEmpty && !state.isLoading
-                      ? Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              CircleAvatar(
-                                radius: 36,
-                                backgroundColor: primary.withAlpha(25),
-                                child: Icon(LucideIcons.bot, size: 36, color: primary),
-                              ),
-                              const SizedBox(height: 16),
-                              Text(
-                                'How can I help you today, Fred?',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                  color: theme.colorScheme.onSurface.withAlpha(180),
-                                ),
-                              ),
-                            ],
-                          ),
-                        )
-                      : ListView.builder(
-                          controller: _scrollController,
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          itemCount: state.messages.length + (state.isLoading ? 1 : 0),
-                          itemBuilder: (context, index) {
-                            // In-place Thinking Bubble at the exact spot where the response appears!
-                            if (index == state.messages.length && state.isLoading) {
-                              return Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.end,
-                                  children: [
-                                    CircleAvatar(
-                                      radius: 14,
-                                      backgroundColor: primary.withAlpha(40),
-                                      child: Icon(LucideIcons.bot, size: 16, color: primary),
+                  child: state.isLoading && state.messages.isEmpty
+                      ? const Center(child: SpinKitFadingCircle(color: Color(0xFF3390EC), size: 36))
+                      : state.messages.isEmpty && !state.isSendingMessage
+                          ? Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  CircleAvatar(
+                                    radius: 36,
+                                    backgroundColor: const Color(0xFF3390EC).withAlpha(30),
+                                    child: const Icon(LucideIcons.bot, size: 36, color: Color(0xFF3390EC)),
+                                  ),
+                                  const SizedBox(height: 14),
+                                  const Text(
+                                    'Olsson AI Assistant',
+                                    style: TextStyle(
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.white,
                                     ),
-                                    const SizedBox(width: 8),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                                      decoration: BoxDecoration(
-                                        color: theme.cardColor,
-                                        borderRadius: const BorderRadius.only(
-                                          topLeft: Radius.circular(20),
-                                          topRight: Radius.circular(20),
-                                          bottomLeft: Radius.circular(4),
-                                          bottomRight: Radius.circular(20),
-                                        ),
-                                        border: Border.all(color: primary.withAlpha(30)),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          SpinKitThreeBounce(color: primary, size: 16),
-                                          const SizedBox(width: 8),
-                                          Text(
-                                            'Olsson is thinking...',
-                                            style: TextStyle(
-                                              fontSize: 13,
-                                              color: theme.colorScheme.onSurface.withAlpha(160),
-                                              fontWeight: FontWeight.w500,
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Send a message or photo to start chatting',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: Colors.white.withAlpha(120),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )
+                          : ListView.builder(
+                              controller: _scrollController,
+                              reverse: true, // Standard Chat app structure (starts at bottom index 0)
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              itemCount: totalItemCount,
+                              itemBuilder: (context, index) {
+                                // If sending, index 0 is the Telegram-style thinking bubble
+                                if (hasThinkingBubble && index == 0) {
+                                  return Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                          decoration: const BoxDecoration(
+                                            color: Color(0xFF212D3B),
+                                            borderRadius: BorderRadius.only(
+                                              topLeft: Radius.circular(16),
+                                              topRight: Radius.circular(16),
+                                              bottomLeft: Radius.circular(3),
+                                              bottomRight: Radius.circular(16),
                                             ),
                                           ),
-                                        ],
-                                      ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              const SpinKitThreeBounce(color: Color(0xFF3390EC), size: 14),
+                                              const SizedBox(width: 8),
+                                              Text(
+                                                'typing...',
+                                                style: TextStyle(
+                                                  fontSize: 13,
+                                                  color: Colors.white.withAlpha(160),
+                                                  fontStyle: FontStyle.italic,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                  ],
-                                ),
-                              ).animate().fadeIn(duration: 200.ms);
-                            }
+                                  ).animate().fadeIn(duration: 150.ms);
+                                }
 
-                            final msg = state.messages[index];
-                            return MessageBubbleWidget(
-                              message: msg,
-                              onReply: () {
-                                context.read<ChatBloc>().add(SetReplyingToEvent(msg));
+                                final messageIndex = hasThinkingBubble ? index - 1 : index;
+                                final msg = reversedMessages[messageIndex];
+
+                                return MessageBubbleWidget(
+                                  message: msg,
+                                  onReply: () {
+                                    context.read<ChatBloc>().add(SetReplyingToEvent(msg));
+                                  },
+                                );
                               },
-                            );
-                          },
-                        ),
+                            ),
                 ),
 
-                // ── Chat Input ────────────────────────────────────────────────
+                // ── Telegram Chat Input Bar ───────────────────────────────────
                 ChatInputFieldWidget(
-                  isLoading: state.isLoading,
+                  isLoading: state.isSendingMessage,
                   replyingTo: state.replyingToMessage,
                   onCancelReply: () {
                     context.read<ChatBloc>().add(SetReplyingToEvent(null));

@@ -15,10 +15,19 @@ class SessionsListScreen extends StatefulWidget {
 }
 
 class _SessionsListScreenState extends State<SessionsListScreen> {
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+
   @override
   void initState() {
     super.initState();
     context.read<SessionsBloc>().add(LoadSessionsEvent());
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   void _confirmDeleteSession(BuildContext context, String sessionId, String title) {
@@ -28,58 +37,38 @@ class _SessionsListScreenState extends State<SessionsListScreen> {
     showDialog(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        backgroundColor: theme.scaffoldBackgroundColor,
+        backgroundColor: const Color(0xFF1C242F),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(20),
           side: BorderSide(color: primary.withAlpha(50)),
         ),
-        title: Row(
-          children: [
-            CircleAvatar(
-              radius: 18,
-              backgroundColor: Colors.redAccent.withAlpha(30),
-              child: const Icon(LucideIcons.trash2, color: Colors.redAccent, size: 18),
-            ),
-            const SizedBox(width: 12),
-            Text(
-              'Delete Chat?',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: theme.colorScheme.onSurface,
-              ),
-            ),
-          ],
-        ),
-        content: Text(
-          'Are you sure you want to permanently delete "$title"? This action cannot be undone.',
+        title: const Text(
+          'Delete Chat',
           style: TextStyle(
-            fontSize: 14,
-            color: theme.colorScheme.onSurface.withAlpha(160),
-            height: 1.4,
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: Colors.white,
           ),
         ),
-        actionsPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        content: Text(
+          'Are you sure you want to delete "$title"?',
+          style: TextStyle(
+            fontSize: 14,
+            color: Colors.white.withAlpha(180),
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogCtx),
-            child: Text(
-              'Cancel',
-              style: TextStyle(color: theme.colorScheme.onSurface.withAlpha(180), fontWeight: FontWeight.w600),
-            ),
+            child: const Text('Cancel', style: TextStyle(color: Color(0xFF3390EC), fontWeight: FontWeight.w600)),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.redAccent,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            ),
+          TextButton(
             onPressed: () {
               Navigator.pop(dialogCtx);
               context.read<SessionsBloc>().add(DeleteSessionEvent(sessionId));
               AppToast.showInfo('Chat deleted');
             },
-            child: const Text('Delete', style: TextStyle(fontWeight: FontWeight.w700)),
+            child: const Text('Delete', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w700)),
           ),
         ],
       ),
@@ -92,108 +81,168 @@ class _SessionsListScreenState extends State<SessionsListScreen> {
     final primary = theme.primaryColor;
 
     return Scaffold(
+      // ── Telegram-Style Top App Bar ─────────────────────────────────────────
       appBar: AppBar(
-        title: Row(
-          children: [
-            CircleAvatar(
-              radius: 16,
-              backgroundColor: primary.withAlpha(30),
-              child: Icon(LucideIcons.bot, color: primary, size: 18),
+        backgroundColor: theme.scaffoldBackgroundColor,
+        elevation: 0,
+        leadingWidth: 54,
+        leading: Padding(
+          padding: const EdgeInsets.only(left: 14),
+          child: Center(
+            child: CircleAvatar(
+              radius: 18,
+              backgroundColor: primary.withAlpha(40),
+              child: Icon(LucideIcons.bot, color: primary, size: 20),
             ),
-            const SizedBox(width: 10),
-            const Text('Olsson AI'),
-          ],
+          ),
+        ),
+        title: const Text(
+          'Olsson AI',
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.3,
+          ),
         ),
         actions: [
           IconButton(
             icon: const Icon(LucideIcons.palette, size: 22),
+            tooltip: 'Theme settings',
             onPressed: () => context.push('/settings'),
           ),
           IconButton(
             icon: const Icon(LucideIcons.refreshCw, size: 20),
+            tooltip: 'Refresh',
             onPressed: () => context.read<SessionsBloc>().add(LoadSessionsEvent()),
           ),
         ],
       ),
-      body: BlocConsumer<SessionsBloc, SessionsState>(
-        listener: (context, state) {
-          if (state.errorMessage != null) {
-            AppToast.showError(state.errorMessage!);
-          }
-        },
-        builder: (context, state) {
-          if (state.isLoading && state.sessions.isEmpty) {
-            return Center(child: SpinKitFadingCircle(color: primary, size: 36));
-          }
 
-          if (state.sessions.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  CircleAvatar(
-                    radius: 40,
-                    backgroundColor: primary.withAlpha(20),
-                    child: Icon(LucideIcons.messagesSquare, size: 40, color: primary),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'No conversations yet',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
-                      color: theme.colorScheme.onSurface,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Tap the button below to start a new chat with Olsson.',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: theme.colorScheme.onSurface.withAlpha(140),
-                    ),
-                  ),
-                ],
+      body: Column(
+        children: [
+          // ── Telegram Search Bar ───────────────────────────────────────────
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            child: Container(
+              height: 40,
+              decoration: BoxDecoration(
+                color: const Color(0xFF1E2836).withAlpha(160),
+                borderRadius: BorderRadius.circular(20),
               ),
-            );
-          }
+              child: TextField(
+                controller: _searchController,
+                onChanged: (val) => setState(() => _searchQuery = val.trim().toLowerCase()),
+                style: const TextStyle(fontSize: 14, color: Colors.white),
+                decoration: InputDecoration(
+                  hintText: 'Search chats',
+                  hintStyle: TextStyle(fontSize: 14, color: Colors.white.withAlpha(100)),
+                  prefixIcon: Icon(LucideIcons.search, size: 18, color: Colors.white.withAlpha(120)),
+                  suffixIcon: _searchQuery.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(LucideIcons.x, size: 16, color: Colors.white60),
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() => _searchQuery = '');
+                          },
+                        )
+                      : null,
+                  border: InputBorder.none,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                ),
+              ),
+            ),
+          ),
 
-          return RefreshIndicator(
-            color: primary,
-            onRefresh: () async {
-              context.read<SessionsBloc>().add(LoadSessionsEvent());
-            },
-            child: ListView.builder(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              itemCount: state.sessions.length,
-              itemBuilder: (context, index) {
-                final session = state.sessions[index];
-                return SessionCardWidget(
-                  session: session,
-                  onTap: () async {
-                    await context.push('/chat/${session.id}');
-                    if (context.mounted) {
-                      context.read<SessionsBloc>().add(LoadSessionsEvent());
-                    }
+          // ── Chat List ─────────────────────────────────────────────────────
+          Expanded(
+            child: BlocConsumer<SessionsBloc, SessionsState>(
+              listener: (context, state) {
+                if (state.errorMessage != null) {
+                  AppToast.showError(state.errorMessage!);
+                }
+              },
+              builder: (context, state) {
+                if (state.isLoading && state.sessions.isEmpty) {
+                  return Center(child: SpinKitFadingCircle(color: primary, size: 36));
+                }
+
+                final filteredSessions = state.sessions.where((s) {
+                  if (_searchQuery.isEmpty) return true;
+                  return s.title.toLowerCase().contains(_searchQuery);
+                }).toList();
+
+                if (filteredSessions.isEmpty) {
+                  return Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CircleAvatar(
+                          radius: 36,
+                          backgroundColor: primary.withAlpha(20),
+                          child: Icon(LucideIcons.messagesSquare, size: 36, color: primary),
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          _searchQuery.isEmpty ? 'No conversations yet' : 'No results found',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: theme.colorScheme.onSurface,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+
+                return RefreshIndicator(
+                  color: primary,
+                  onRefresh: () async {
+                    context.read<SessionsBloc>().add(LoadSessionsEvent());
                   },
-                  onDelete: () => _confirmDeleteSession(context, session.id, session.title),
+                  child: ListView.separated(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    itemCount: filteredSessions.length,
+                    separatorBuilder: (_, _) => Divider(
+                      height: 1,
+                      indent: 74,
+                      endIndent: 0,
+                      color: Colors.white.withAlpha(12),
+                    ),
+                    itemBuilder: (context, index) {
+                      final session = filteredSessions[index];
+                      return SessionCardWidget(
+                        session: session,
+                        onTap: () async {
+                          await context.push('/chat/${session.id}');
+                          if (context.mounted) {
+                            context.read<SessionsBloc>().add(LoadSessionsEvent());
+                          }
+                        },
+                        onDelete: () => _confirmDeleteSession(context, session.id, session.title),
+                      );
+                    },
+                  ),
                 );
               },
             ),
-          );
-        },
+          ),
+        ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
+
+      // ── Telegram Floating Action Button ────────────────────────────────────
+      floatingActionButton: FloatingActionButton(
         backgroundColor: primary,
-        foregroundColor: theme.colorScheme.onPrimary,
-        icon: const Icon(LucideIcons.plus, size: 20),
-        label: const Text('New Chat', style: TextStyle(fontWeight: FontWeight.w700)),
+        foregroundColor: Colors.white,
+        elevation: 4,
+        shape: const CircleBorder(),
         onPressed: () async {
           await context.push('/chat');
           if (context.mounted) {
             context.read<SessionsBloc>().add(LoadSessionsEvent());
           }
         },
+        child: const Icon(LucideIcons.messageSquarePlus, size: 24),
       ),
     );
   }

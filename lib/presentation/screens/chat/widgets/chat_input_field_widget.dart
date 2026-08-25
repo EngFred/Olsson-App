@@ -82,56 +82,53 @@ class _ChatInputFieldWidgetState extends State<ChatInputFieldWidget> {
   }
 
   void _showImageSourcePicker() {
-    final theme = Theme.of(context);
-    final primary = theme.primaryColor;
-
     showModalBottomSheet(
       context: context,
-      backgroundColor: theme.scaffoldBackgroundColor,
+      backgroundColor: const Color(0xFF17212B),
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (_) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 40,
+                width: 36,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.onSurface.withAlpha(40),
+                  color: Colors.white24,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
-              const SizedBox(height: 16),
-              Text(
-                'Attach Image',
+              const SizedBox(height: 12),
+              const Text(
+                'Attach Photo',
                 style: TextStyle(
-                  fontSize: 17,
+                  fontSize: 16,
                   fontWeight: FontWeight.w700,
-                  color: theme.colorScheme.onSurface,
+                  color: Colors.white,
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: primary.withAlpha(25),
-                  child: Icon(LucideIcons.camera, color: primary, size: 20),
+                leading: const CircleAvatar(
+                  backgroundColor: Color(0xFF2B5278),
+                  child: Icon(LucideIcons.camera, color: Color(0xFF3390EC), size: 20),
                 ),
-                title: const Text('Take a photo (Camera)'),
+                title: const Text('Camera', style: TextStyle(color: Colors.white)),
                 onTap: () {
                   Navigator.pop(context);
                   _pickAndCropImage(ImageSource.camera);
                 },
               ),
               ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: primary.withAlpha(25),
-                  child: Icon(LucideIcons.image, color: primary, size: 20),
+                leading: const CircleAvatar(
+                  backgroundColor: Color(0xFF2B5278),
+                  child: Icon(LucideIcons.image, color: Color(0xFF3390EC), size: 20),
                 ),
-                title: const Text('Choose from Gallery'),
+                title: const Text('Gallery', style: TextStyle(color: Colors.white)),
                 onTap: () {
                   Navigator.pop(context);
                   _pickAndCropImage(ImageSource.gallery);
@@ -165,20 +162,17 @@ class _ChatInputFieldWidgetState extends State<ChatInputFieldWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final primary = theme.primaryColor;
-
     return Container(
       padding: EdgeInsets.only(
-        left: 14,
-        right: 14,
-        bottom: MediaQuery.of(context).padding.bottom + 8,
-        top: 8,
+        left: 8,
+        right: 8,
+        bottom: MediaQuery.of(context).padding.bottom + 6,
+        top: 6,
       ),
-      decoration: BoxDecoration(
-        color: theme.scaffoldBackgroundColor,
+      decoration: const BoxDecoration(
+        color: Color(0xFF17212B), // Telegram dark mode input bar background
         border: Border(
-          top: BorderSide(color: primary.withAlpha(25), width: 1),
+          top: BorderSide(color: Color(0xFF0E1621), width: 1),
         ),
       ),
       child: Column(
@@ -187,43 +181,43 @@ class _ChatInputFieldWidgetState extends State<ChatInputFieldWidget> {
           // ── Quoted Reply Banner ───────────────────────────────────────────
           if (widget.replyingTo != null)
             Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              margin: const EdgeInsets.only(bottom: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: theme.colorScheme.surface,
-                borderRadius: BorderRadius.circular(12),
-                border: Border(left: BorderSide(color: primary, width: 3)),
+                color: const Color(0xFF212D3B),
+                borderRadius: BorderRadius.circular(8),
+                border: const Border(left: BorderSide(color: Color(0xFF3390EC), width: 3)),
               ),
               child: Row(
                 children: [
-                  Icon(LucideIcons.reply, size: 14, color: primary),
+                  const Icon(LucideIcons.reply, size: 14, color: Color(0xFF3390EC)),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          widget.replyingTo!.isUser ? 'Replying to yourself' : 'Replying to Olsson',
-                          style: TextStyle(
+                          widget.replyingTo!.isUser ? 'Fred' : 'Olsson AI',
+                          style: const TextStyle(
                             fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: primary,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF3390EC),
                           ),
                         ),
                         Text(
                           widget.replyingTo!.content,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 12,
-                            color: theme.colorScheme.onSurface.withAlpha(150),
+                            color: Colors.white70,
                           ),
                         ),
                       ],
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(LucideIcons.x, size: 16),
+                    icon: const Icon(LucideIcons.x, size: 16, color: Colors.white70),
                     onPressed: widget.onCancelReply,
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(),
@@ -235,26 +229,26 @@ class _ChatInputFieldWidgetState extends State<ChatInputFieldWidget> {
           // ── Attached Image Preview Banner ────────────────────────────────
           if (_selectedImageFile != null)
             Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.all(8),
+              margin: const EdgeInsets.only(bottom: 6),
+              padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(
-                color: theme.colorScheme.surface,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: primary.withAlpha(40)),
+                color: const Color(0xFF212D3B),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFF3390EC).withAlpha(60)),
               ),
               child: Row(
                 children: [
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(6),
                     child: Image.file(
                       _selectedImageFile!,
-                      width: 50,
-                      height: 50,
+                      width: 44,
+                      height: 44,
                       fit: BoxFit.cover,
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
+                  const SizedBox(width: 10),
+                  const Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -263,21 +257,18 @@ class _ChatInputFieldWidgetState extends State<ChatInputFieldWidget> {
                           style: TextStyle(
                             fontWeight: FontWeight.w600,
                             fontSize: 13,
-                            color: theme.colorScheme.onSurface,
+                            color: Colors.white,
                           ),
                         ),
                         Text(
-                          'Ready to send with prompt',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: theme.colorScheme.onSurface.withAlpha(130),
-                          ),
+                          'Ready to send',
+                          style: TextStyle(fontSize: 11, color: Colors.white60),
                         ),
                       ],
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(LucideIcons.x, size: 18),
+                    icon: const Icon(LucideIcons.x, size: 18, color: Colors.white70),
                     onPressed: () {
                       setState(() {
                         _selectedImageBase64 = null;
@@ -289,51 +280,60 @@ class _ChatInputFieldWidgetState extends State<ChatInputFieldWidget> {
               ),
             ),
 
-          // ── Text Input, Attach, & Send Button ─────────────────────────────
+          // ── Telegram Input Bar: [Paperclip/Image] [TextField] [Send/Mic] ──
           Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              // Image Picker Button
+              // Telegram Paperclip / Media Attachment Button
               IconButton(
                 icon: Icon(
-                  LucideIcons.imagePlus,
-                  color: _selectedImageFile != null ? primary : theme.colorScheme.onSurface.withAlpha(160),
+                  LucideIcons.paperclip,
+                  color: _selectedImageFile != null ? const Color(0xFF3390EC) : const Color(0xFF767D85),
                   size: 22,
                 ),
                 onPressed: widget.isLoading ? null : _showImageSourcePicker,
               ),
+
+              // Expanded Text Field
               Expanded(
                 child: Container(
+                  constraints: const BoxConstraints(maxHeight: 120),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.surface,
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: primary.withAlpha(30)),
+                    color: const Color(0xFF0E1621), // Dark inner telegram pill
+                    borderRadius: BorderRadius.circular(22),
                   ),
                   child: TextField(
                     controller: _textController,
                     focusNode: _focusNode,
                     minLines: 1,
                     maxLines: 5,
-                    style: TextStyle(color: theme.colorScheme.onSurface, fontSize: 15),
-                    decoration: InputDecoration(
-                      hintText: 'Message Olsson...',
-                      hintStyle: TextStyle(color: theme.colorScheme.onSurface.withAlpha(100)),
+                    style: const TextStyle(color: Colors.white, fontSize: 15),
+                    decoration: const InputDecoration(
+                      hintText: 'Message',
+                      hintStyle: TextStyle(color: Color(0xFF767D85), fontSize: 15),
                       border: InputBorder.none,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                      isDense: true,
+                      contentPadding: EdgeInsets.symmetric(vertical: 8),
                     ),
                     onSubmitted: (_) => _handleSend(),
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
+
+              // Telegram Send Button (Blue circle with paper plane)
               GestureDetector(
                 onTap: widget.isLoading ? null : _handleSend,
                 child: CircleAvatar(
-                  radius: 22,
-                  backgroundColor: widget.isLoading ? primary.withAlpha(80) : primary,
-                  child: Icon(
+                  radius: 20,
+                  backgroundColor: widget.isLoading
+                      ? const Color(0xFF3390EC).withAlpha(120)
+                      : const Color(0xFF3390EC),
+                  child: const Icon(
                     LucideIcons.send,
-                    size: 18,
-                    color: theme.colorScheme.onPrimary,
+                    size: 17,
+                    color: Colors.white,
                   ),
                 ),
               ),
