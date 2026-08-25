@@ -162,6 +162,9 @@ class _ChatInputFieldWidgetState extends State<ChatInputFieldWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final primary = theme.primaryColor;
+
     return Container(
       padding: EdgeInsets.only(
         left: 8,
@@ -169,10 +172,10 @@ class _ChatInputFieldWidgetState extends State<ChatInputFieldWidget> {
         bottom: MediaQuery.of(context).padding.bottom + 6,
         top: 6,
       ),
-      decoration: const BoxDecoration(
-        color: Color(0xFF17212B), // Telegram dark mode input bar background
+      decoration: BoxDecoration(
+        color: theme.scaffoldBackgroundColor,
         border: Border(
-          top: BorderSide(color: Color(0xFF0E1621), width: 1),
+          top: BorderSide(color: Colors.white.withAlpha(15), width: 0.8),
         ),
       ),
       child: Column(
@@ -184,13 +187,13 @@ class _ChatInputFieldWidgetState extends State<ChatInputFieldWidget> {
               margin: const EdgeInsets.only(bottom: 6),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: const Color(0xFF212D3B),
+                color: theme.colorScheme.surface,
                 borderRadius: BorderRadius.circular(8),
-                border: const Border(left: BorderSide(color: Color(0xFF3390EC), width: 3)),
+                border: Border(left: BorderSide(color: primary, width: 3)),
               ),
               child: Row(
                 children: [
-                  const Icon(LucideIcons.reply, size: 14, color: Color(0xFF3390EC)),
+                  Icon(LucideIcons.reply, size: 14, color: primary),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Column(
@@ -198,10 +201,10 @@ class _ChatInputFieldWidgetState extends State<ChatInputFieldWidget> {
                       children: [
                         Text(
                           widget.replyingTo!.isUser ? 'Fred' : 'Olsson AI',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFF3390EC),
+                            color: primary,
                           ),
                         ),
                         Text(
@@ -232,9 +235,9 @@ class _ChatInputFieldWidgetState extends State<ChatInputFieldWidget> {
               margin: const EdgeInsets.only(bottom: 6),
               padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(
-                color: const Color(0xFF212D3B),
+                color: theme.colorScheme.surface,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFF3390EC).withAlpha(60)),
+                border: Border.all(color: primary.withAlpha(60)),
               ),
               child: Row(
                 children: [
@@ -280,27 +283,26 @@ class _ChatInputFieldWidgetState extends State<ChatInputFieldWidget> {
               ),
             ),
 
-          // ── Telegram Input Bar: [Paperclip/Image] [TextField] [Send/Mic] ──
+          // ── Single Seamless Pill Input Row ───────────────────────────────
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              // Telegram Paperclip / Media Attachment Button
+              // Paperclip / Media Attachment Button
               IconButton(
                 icon: Icon(
                   LucideIcons.paperclip,
-                  color: _selectedImageFile != null ? const Color(0xFF3390EC) : const Color(0xFF767D85),
+                  color: _selectedImageFile != null ? primary : Colors.white60,
                   size: 22,
                 ),
                 onPressed: widget.isLoading ? null : _showImageSourcePicker,
               ),
 
-              // Expanded Text Field
+              // Seamless Pill TextField
               Expanded(
                 child: Container(
                   constraints: const BoxConstraints(maxHeight: 120),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF0E1621), // Dark inner telegram pill
+                    color: theme.colorScheme.surface,
                     borderRadius: BorderRadius.circular(22),
                   ),
                   child: TextField(
@@ -310,11 +312,14 @@ class _ChatInputFieldWidgetState extends State<ChatInputFieldWidget> {
                     maxLines: 5,
                     style: const TextStyle(color: Colors.white, fontSize: 15),
                     decoration: const InputDecoration(
+                      filled: false,
                       hintText: 'Message',
-                      hintStyle: TextStyle(color: Color(0xFF767D85), fontSize: 15),
+                      hintStyle: TextStyle(color: Colors.white38, fontSize: 15),
                       border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
                       isDense: true,
-                      contentPadding: EdgeInsets.symmetric(vertical: 8),
+                      contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                     ),
                     onSubmitted: (_) => _handleSend(),
                   ),
@@ -322,14 +327,12 @@ class _ChatInputFieldWidgetState extends State<ChatInputFieldWidget> {
               ),
               const SizedBox(width: 6),
 
-              // Telegram Send Button (Blue circle with paper plane)
+              // Dynamic Send Button
               GestureDetector(
                 onTap: widget.isLoading ? null : _handleSend,
                 child: CircleAvatar(
                   radius: 20,
-                  backgroundColor: widget.isLoading
-                      ? const Color(0xFF3390EC).withAlpha(120)
-                      : const Color(0xFF3390EC),
+                  backgroundColor: widget.isLoading ? primary.withAlpha(120) : primary,
                   child: const Icon(
                     LucideIcons.send,
                     size: 17,
